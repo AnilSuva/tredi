@@ -1,3 +1,5 @@
 import {z} from "zod";
 
-export const RegisterSchema
+export const RegisterSchema = z.object({
+    
+})
