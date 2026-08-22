@@ -1,0 +1,221 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================================
+// USER & AUTHENTICATION
+// ==========================================
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String?  // Nullable for OAuth users
+  name         String
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  workspaceMembers WorkspaceMember[]
+  tasksAssigned    TaskAssignee[]
+  comments         Comment[]
+  messages         Message[]
+}
+
+// ==========================================
+// WORKSPACE (The top-level container)
+// ==========================================
+
+model Workspace {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  members WorkspaceMember[]
+  boards  Board[]
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+  GUEST
+}
+
+model WorkspaceMember {
+  id          String        @id @default(uuid())
+  userId      String
+  workspaceId String
+  role        WorkspaceRole @default(MEMBER)
+  joinedAt    DateTime      @default(now())
+
+  // Relations
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  // A user can only have one role per workspace
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+// ==========================================
+// BOARDS (Project Management & Communication Hub)
+// ==========================================
+// In Tredi, a Board contains both Trello Columns and Discord Channels
+
+model Board {
+  id          String   @id @default(uuid())
+  workspaceId String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  columns   Column[]
+  channels  Channel[]
+
+  @@index([workspaceId])
+}
+
+// ==========================================
+// TRELLO FEATURES (Columns & Tasks)
+// ==========================================
+
+model Column {
+  id        String   @id @default(uuid())
+  boardId   String
+  name      String
+  position  Int      // Used for drag-and-drop ordering
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  board Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@index([boardId])
+  // Ensure we can sort columns efficiently
+  @@index([boardId, position]) 
+}
+
+model Task {
+  id          String    @id @default(uuid())
+  columnId    String
+  title       String
+  description String?
+  position    Int       // Used for drag-and-drop ordering within a column
+  dueDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  column    Column         @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  assignees TaskAssignee[]
+  comments  Comment[]
+  labels    TaskLabel[]
+
+  @@index([columnId])
+  @@index([columnId, position])
+}
+
+model TaskAssignee {
+  taskId String
+  userId String
+  
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId])
+  @@index([userId])
+}
+
+model Label {
+  id    String @id @default(uuid())
+  name  String
+  color String
+
+  // Relations
+  tasks TaskLabel[]
+}
+
+model TaskLabel {
+  taskId  String
+  labelId String
+
+  task  Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label Label @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, labelId])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  taskId    String
+  userId    String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+}
+
+// ==========================================
+// DISCORD FEATURES (Channels & Messages)
+// ==========================================
+
+enum ChannelType {
+  TEXT
+  VOICE
+}
+
+model Channel {
+  id        String      @id @default(uuid())
+  boardId   String
+  name      String
+  type      ChannelType @default(TEXT)
+  position  Int         // Used to order channels in the sidebar
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  // Relations
+  board    Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  messages Message[] // Only relevant for TEXT channels
+
+  @@index([boardId])
+  @@index([boardId, position])
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  channelId String
+  userId    String
+  content   String
+  isEdited  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // This index is critical: it speeds up loading historical messages in a specific channel
+  @@index([channelId, createdAt(sort: Desc)])
+}
