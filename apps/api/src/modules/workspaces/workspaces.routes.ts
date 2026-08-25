@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { createWorkspace, getUserWorkspaces } from "./workspaces.controller";
+import { createWorkspace, getUserWorkspaces, deleteWorkspace } from "./workspaces.controller";
 import { requireAuth } from "../../middlewares/requireAuth";
+import { requireWorkspaceRole } from "../../middlewares/requireWorkspaceRole";
 
 const router = Router();
 
@@ -9,5 +10,11 @@ router.use(requireAuth);
 
 router.post("/", createWorkspace);
 router.get("/", getUserWorkspaces);
+
+router.delete(
+  "/:workspaceId", 
+  requireWorkspaceRole(["OWNER"]), 
+  deleteWorkspace
+);
 
 export default router;

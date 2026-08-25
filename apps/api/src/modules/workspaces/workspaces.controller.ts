@@ -67,3 +67,19 @@ export const getUserWorkspaces = async (req: Request, res: Response) => {
     res.status(500).json({ error: "Failed to fetch workspaces" });
   }
 };
+
+export const deleteWorkspace = async (req: Request, res: Response) => {
+  try {
+    const { workspaceId } = req.params;
+
+    // Thanks to our onDelete: Cascade setup in Prisma, this single command 
+    // will delete the Workspace AND all associated Boards, Channels, and Tasks.
+    await prisma.workspace.delete({
+      where: { id: workspaceId as string },
+    });
+
+    res.status(200).json({ message: "Workspace deleted successfully" });
+  } catch (error) {
+    res.status(500).json({ error: "Failed to delete workspace" });
+  }
+};
