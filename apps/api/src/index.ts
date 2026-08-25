@@ -2,7 +2,10 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+
+// routes import
 import authRoutes from  "./modules/auth/auth.routes"
+import workspaceRoutes from "./modules/workspaces/workspaces.routes";
 
 const app = express();
 const port = process.env.PORT || 3001;
@@ -19,6 +22,7 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
+app.use("/api/workspaces", workspaceRoutes);
 
 app.get("/", (req, res) => {
   res.send("Tredi API is running!");
