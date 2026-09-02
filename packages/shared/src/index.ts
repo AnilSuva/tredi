@@ -16,7 +16,13 @@ export const CreateWorkspaceSchema = z.object({
   description: z.string().max(255).optional(),
 });
 
+export const CreateBoardSchema = z.object({
+  name: z.string().min(2, "Board name must be at least 2 characters").max(50),
+  description: z.string().max(255).optional()
+})
+
 
 export type RegisterInput = z.infer<typeof RegisterSchema>;
 export type LoginInput = z.infer<typeof LoginSchema>;
 export type CreateWorkspaceInput = z.infer<typeof CreateWorkspaceSchema>;
+export type CreateBoardInput = z.infer<typeof CreateBoardSchema>;
